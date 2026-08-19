@@ -16,28 +16,28 @@ contract YieldFarmingPoolTest is Test {
 
     function setUp() public {
         vm.startPrank(owner);
-        
+
         // Deploy tokens
         rewardToken = new MockToken("Reward Token", "RWD", 1000000);
         stakingToken = new MockToken("Staking Token", "STK", 1000000);
-        
+
         // Deploy Pool
         pool = new YieldFarmingPool(address(rewardToken));
-        
+
         // Give pool some reward tokens
-        rewardToken.mint(address(pool), 100000 * 10**18);
+        rewardToken.mint(address(pool), 100000 * 10 ** 18);
 
         // Give users some staking tokens
-        stakingToken.mint(user1, 1000 * 10**18);
-        stakingToken.mint(user2, 1000 * 10**18);
-        
+        stakingToken.mint(user1, 1000 * 10 ** 18);
+        stakingToken.mint(user2, 1000 * 10 ** 18);
+
         vm.stopPrank();
     }
 
     function test_CreatePool() public {
         vm.startPrank(owner);
         bytes32 poolId = pool.createPool(address(stakingToken), 100);
-        
+
         assertTrue(poolId != bytes32(0), "Pool should be created");
         vm.stopPrank();
     }
@@ -49,28 +49,28 @@ contract YieldFarmingPoolTest is Test {
         vm.stopPrank();
 
         // 2. User1 prepares to stake
-        uint256 stakeAmount = 100 * 10**18;
-        
+        uint256 stakeAmount = 100 * 10 ** 18;
+
         vm.startPrank(user1);
         // Approve pool to spend User1's tokens
         stakingToken.approve(address(pool), stakeAmount);
-        
+
         // 3. User1 stakes
         pool.stake(poolId, stakeAmount);
         vm.stopPrank();
 
         // 4. Verifications
         // Check pool's totalStaked
-        (, uint256 totalStaked, , , , ) = pool.pools(poolId);
+        (, uint256 totalStaked,,,,) = pool.pools(poolId);
         assertEq(totalStaked, stakeAmount, "Total staked in pool should equal stakeAmount");
-        
+
         // Check user's UserInfo struct
-        (uint256 userAmount, , ) = pool.userInfo(poolId, user1);
+        (uint256 userAmount,,) = pool.userInfo(poolId, user1);
         assertEq(userAmount, stakeAmount, "User amount should equal stakeAmount");
 
         // Check token balances
         assertEq(stakingToken.balanceOf(address(pool)), stakeAmount, "Pool should hold the staked tokens");
-        assertEq(stakingToken.balanceOf(user1), (1000 * 10**18) - stakeAmount, "User1 balance should decrease");
+        assertEq(stakingToken.balanceOf(user1), (1000 * 10 ** 18) - stakeAmount, "User1 balance should decrease");
     }
 
     function test_Withdraw() public {
@@ -80,39 +80,45 @@ contract YieldFarmingPoolTest is Test {
         vm.stopPrank();
 
         // 2. User1 stakes
-        uint256 stakeAmount = 100 * 10**18;
+        uint256 stakeAmount = 100 * 10 ** 18;
         vm.startPrank(user1);
         stakingToken.approve(address(pool), stakeAmount);
         pool.stake(poolId, stakeAmount);
-        
+
         // 3. User1 withdraws half
-        uint256 withdrawAmount = 50 * 10**18;
+        uint256 withdrawAmount = 50 * 10 ** 18;
         pool.withdraw(poolId, withdrawAmount);
         vm.stopPrank();
 
         // 4. Verifications
         // Check pool's totalStaked
-        (, uint256 totalStaked, , , , ) = pool.pools(poolId);
+        (, uint256 totalStaked,,,,) = pool.pools(poolId);
         assertEq(totalStaked, stakeAmount - withdrawAmount, "Total staked in pool should decrease");
-        
+
         // Check user's UserInfo struct
-        (uint256 userAmount, , ) = pool.userInfo(poolId, user1);
+        (uint256 userAmount,,) = pool.userInfo(poolId, user1);
         assertEq(userAmount, stakeAmount - withdrawAmount, "User amount should decrease");
 
         // Check token balances
-        assertEq(stakingToken.balanceOf(address(pool)), stakeAmount - withdrawAmount, "Pool token balance should decrease");
-        assertEq(stakingToken.balanceOf(user1), (1000 * 10**18) - stakeAmount + withdrawAmount, "User1 balance should increase");
+        assertEq(
+            stakingToken.balanceOf(address(pool)), stakeAmount - withdrawAmount, "Pool token balance should decrease"
+        );
+        assertEq(
+            stakingToken.balanceOf(user1),
+            (1000 * 10 ** 18) - stakeAmount + withdrawAmount,
+            "User1 balance should increase"
+        );
     }
 
     function test_Rewards() public {
         // 1. Owner creates the pool con un rate de 100 tokens por segundo
-        uint256 rewardRate = 100 * 10**18;
+        uint256 rewardRate = 100 * 10 ** 18;
         vm.startPrank(owner);
         bytes32 poolId = pool.createPool(address(stakingToken), rewardRate);
         vm.stopPrank();
 
         // 2. User1 deposits 100 staking tokens
-        uint256 stakeAmount = 100 * 10**18;
+        uint256 stakeAmount = 100 * 10 ** 18;
         vm.startPrank(user1);
         stakingToken.approve(address(pool), stakeAmount);
         pool.stake(poolId, stakeAmount);
@@ -123,7 +129,7 @@ contract YieldFarmingPoolTest is Test {
 
         // At this point, rewards should be: 10 seconds * (100 * 10**18) = 1000 * 10**18 rewards
         // All for user1, so they should have 1000 * 10**18 pending rewards
-        
+
         vm.startPrank(user1);
         uint256 balanceBefore = rewardToken.balanceOf(user1);
         pool.claimRewards(poolId);
@@ -131,13 +137,13 @@ contract YieldFarmingPoolTest is Test {
         vm.stopPrank();
 
         uint256 claimed = balanceAfter - balanceBefore;
-        assertEq(claimed, 1000 * 10**18, "User1 should claim exactly 1000 reward tokens for 10 seconds");
+        assertEq(claimed, 1000 * 10 ** 18, "User1 should claim exactly 1000 reward tokens for 10 seconds");
 
         // 4. Another 10 seconds pass and User2 deposits
         skip(10);
 
         vm.startPrank(user2);
-        uint256 user2Stake = 100 * 10**18;
+        uint256 user2Stake = 100 * 10 ** 18;
         stakingToken.approve(address(pool), user2Stake);
         pool.stake(poolId, user2Stake);
         vm.stopPrank();
@@ -154,7 +160,7 @@ contract YieldFarmingPoolTest is Test {
         vm.stopPrank();
 
         claimed = balanceAfter - balanceBefore;
-        assertEq(claimed, 1500 * 10**18, "User1 should claim correctly after another user joins");
+        assertEq(claimed, 1500 * 10 ** 18, "User1 should claim correctly after another user joins");
     }
 
     function test_RevertCreatePool() public {
@@ -219,7 +225,7 @@ contract YieldFarmingPoolTest is Test {
 
     function test_InactivePool() public {
         bytes32 randomPoolId = bytes32(uint256(123));
-        
+
         vm.startPrank(user1);
         vm.expectRevert("Pool is not active");
         pool.stake(randomPoolId, 100);
@@ -237,9 +243,9 @@ contract YieldFarmingPoolTest is Test {
     function test_UpdatePoolRewardRate() public {
         vm.startPrank(owner);
         bytes32 poolId = pool.createPool(address(stakingToken), 100);
-        
+
         pool.updatePoolRewardRate(poolId, 200);
-        (, , uint256 rewardRate, , , ) = pool.pools(poolId);
+        (,, uint256 rewardRate,,,) = pool.pools(poolId);
         assertEq(rewardRate, 200);
         vm.stopPrank();
     }
@@ -247,7 +253,7 @@ contract YieldFarmingPoolTest is Test {
     function test_Getters() public {
         vm.startPrank(owner);
         bytes32 poolId = pool.createPool(address(stakingToken), 100);
-        
+
         bytes memory data = pool.getPoolEncodedData(poolId);
         assertTrue(data.length > 0);
 
@@ -289,62 +295,62 @@ contract YieldFarmingPoolTest is Test {
 
     function test_StakeWithPendingRewards() public {
         vm.startPrank(owner);
-        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10**18);
+        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10 ** 18);
         vm.stopPrank();
 
         vm.startPrank(user1);
-        stakingToken.approve(address(pool), 200 * 10**18);
-        pool.stake(poolId, 100 * 10**18);
-        
+        stakingToken.approve(address(pool), 200 * 10 ** 18);
+        pool.stake(poolId, 100 * 10 ** 18);
+
         skip(10);
-        
+
         // Stake again to trigger if (pending > 0)
-        pool.stake(poolId, 100 * 10**18);
+        pool.stake(poolId, 100 * 10 ** 18);
         vm.stopPrank();
-        
+
         // Ensure user got rewards transferred
-        assertEq(rewardToken.balanceOf(user1), 1000 * 10**18);
+        assertEq(rewardToken.balanceOf(user1), 1000 * 10 ** 18);
     }
 
     function test_WithdrawWithPendingRewards() public {
         vm.startPrank(owner);
-        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10**18);
+        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10 ** 18);
         vm.stopPrank();
 
         vm.startPrank(user1);
-        stakingToken.approve(address(pool), 100 * 10**18);
-        pool.stake(poolId, 100 * 10**18);
-        
+        stakingToken.approve(address(pool), 100 * 10 ** 18);
+        pool.stake(poolId, 100 * 10 ** 18);
+
         skip(10);
-        
+
         // Withdraw to trigger if (pending > 0)
-        pool.withdraw(poolId, 50 * 10**18);
+        pool.withdraw(poolId, 50 * 10 ** 18);
         vm.stopPrank();
-        
+
         // Ensure user got rewards transferred
-        assertEq(rewardToken.balanceOf(user1), 1000 * 10**18);
+        assertEq(rewardToken.balanceOf(user1), 1000 * 10 ** 18);
     }
 
     function test_SafeRewardTransfer_InsufficientBalance() public {
         vm.startPrank(owner);
-        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10**18);
+        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10 ** 18);
         vm.stopPrank();
 
         vm.startPrank(user1);
-        stakingToken.approve(address(pool), 100 * 10**18);
-        pool.stake(poolId, 100 * 10**18);
-        
+        stakingToken.approve(address(pool), 100 * 10 ** 18);
+        pool.stake(poolId, 100 * 10 ** 18);
+
         skip(2000);
-        
+
         pool.claimRewards(poolId);
         vm.stopPrank();
-        
-        assertEq(rewardToken.balanceOf(user1), 100000 * 10**18);
+
+        assertEq(rewardToken.balanceOf(user1), 100000 * 10 ** 18);
     }
 
     function test_Pausable() public {
         vm.startPrank(owner);
-        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10**18);
+        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10 ** 18);
         pool.pause();
         vm.stopPrank();
 
@@ -365,12 +371,12 @@ contract YieldFarmingPoolTest is Test {
 
     function test_EmergencyWithdraw() public {
         vm.startPrank(owner);
-        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10**18);
+        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10 ** 18);
         vm.stopPrank();
 
         vm.startPrank(user1);
-        stakingToken.approve(address(pool), 100 * 10**18);
-        pool.stake(poolId, 100 * 10**18);
+        stakingToken.approve(address(pool), 100 * 10 ** 18);
+        pool.stake(poolId, 100 * 10 ** 18);
         vm.stopPrank();
 
         skip(10); // Accumulate rewards
@@ -383,24 +389,24 @@ contract YieldFarmingPoolTest is Test {
         // Cannot withdraw normally
         vm.startPrank(user1);
         vm.expectRevert(abi.encodeWithSignature("EnforcedPause()"));
-        pool.withdraw(poolId, 100 * 10**18);
+        pool.withdraw(poolId, 100 * 10 ** 18);
 
         // Can perform emergency withdraw
         uint256 balanceBefore = stakingToken.balanceOf(user1);
         uint256 rewardBefore = rewardToken.balanceOf(user1);
-        
+
         pool.emergencyWithdraw(poolId);
-        
+
         uint256 balanceAfter = stakingToken.balanceOf(user1);
         uint256 rewardAfter = rewardToken.balanceOf(user1);
 
-        assertEq(balanceAfter - balanceBefore, 100 * 10**18, "Should return all staked tokens");
+        assertEq(balanceAfter - balanceBefore, 100 * 10 ** 18, "Should return all staked tokens");
         assertEq(rewardAfter, rewardBefore, "Should NOT claim any rewards");
 
         // Cannot emergency withdraw again
         vm.expectRevert("No staked amount");
         pool.emergencyWithdraw(poolId);
-        
+
         vm.stopPrank();
     }
 
@@ -409,13 +415,13 @@ contract YieldFarmingPoolTest is Test {
         // Set fees to 10 (0.1%) each
         pool.setFees(10, 10);
         pool.setTreasury(address(999));
-        
-        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10**18);
+
+        bytes32 poolId = pool.createPool(address(stakingToken), 100 * 10 ** 18);
         vm.stopPrank();
 
         // user1 stakes 1000 tokens
-        uint256 amountToStake = 1000 * 10**18;
-        
+        uint256 amountToStake = 1000 * 10 ** 18;
+
         vm.startPrank(user1);
         stakingToken.approve(address(pool), amountToStake);
         pool.stake(poolId, amountToStake);
@@ -427,14 +433,18 @@ contract YieldFarmingPoolTest is Test {
         // Dead address gets 1 token
         // Net staked = 998 tokens
 
-        assertEq(stakingToken.balanceOf(address(999)), 1 * 10**18, "Treasury should receive 0.1% fee");
-        assertEq(stakingToken.balanceOf(0x000000000000000000000000000000000000dEaD), 1 * 10**18, "Dead address should receive 0.1% fee");
-        
-        (uint256 userAmount, ,) = pool.userInfo(poolId, user1);
-        assertEq(userAmount, 998 * 10**18, "User should only stake net amount");
+        assertEq(stakingToken.balanceOf(address(999)), 1 * 10 ** 18, "Treasury should receive 0.1% fee");
+        assertEq(
+            stakingToken.balanceOf(0x000000000000000000000000000000000000dEaD),
+            1 * 10 ** 18,
+            "Dead address should receive 0.1% fee"
+        );
 
-        (, uint256 totalStaked, , , , ) = pool.pools(poolId);
-        assertEq(totalStaked, 998 * 10**18, "Pool total staked should be net amount");
+        (uint256 userAmount,,) = pool.userInfo(poolId, user1);
+        assertEq(userAmount, 998 * 10 ** 18, "User should only stake net amount");
+
+        (, uint256 totalStaked,,,,) = pool.pools(poolId);
+        assertEq(totalStaked, 998 * 10 ** 18, "Pool total staked should be net amount");
     }
 
     function test_RevertSetFeesAndTreasury() public {

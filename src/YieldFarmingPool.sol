@@ -17,7 +17,6 @@ contract YieldFarmingPool is ReentrancyGuard, Ownable, Pausable {
         uint256 lastUpdateTime;
         uint256 rewardPerTokenStored;
         bool isActive;
-
     }
 
     struct UserInfo {
@@ -34,20 +33,19 @@ contract YieldFarmingPool is ReentrancyGuard, Ownable, Pausable {
 
     bytes32[] public activePools;
 
-
     event PoolCreated(bytes32 indexed poolId, address indexed token, uint256 rewardRate);
     event Staked(bytes32 indexed poolId, address indexed user, uint256 amount);
     event Withdrawn(bytes32 indexed poolId, address indexed user, uint256 amount);
     event RewardClaimed(bytes32 indexed poolId, address indexed user, uint256 amount);
     event PoolUpdated(bytes32 indexed poolId, uint256 newRewardRate);
     event EmergencyWithdrawn(bytes32 indexed poolId, address indexed user, uint256 amount);
-    
+
     event FeesUpdated(uint256 treasuryFee, uint256 burnFee);
     event TreasuryUpdated(address newTreasury);
 
     address public treasury;
     uint256 public treasuryFee = 0; // Basis points (10000 = 100%)
-    uint256 public burnFee = 0;     // Basis points
+    uint256 public burnFee = 0; // Basis points
 
     constructor(address _rewardToken) Ownable(msg.sender) {
         require(_rewardToken != address(0), "Invalid reward token");
@@ -73,19 +71,16 @@ contract YieldFarmingPool is ReentrancyGuard, Ownable, Pausable {
             amount = rewardBalance;
         }
 
-
         rewardToken.safeTransfer(to, amount);
-
-
     }
 
-    function _calculatePendingRewards(bytes32 poolId, address userAddress) internal view returns(uint256) {
+    function _calculatePendingRewards(bytes32 poolId, address userAddress) internal view returns (uint256) {
         Pool storage pool = pools[poolId];
         UserInfo storage user = userInfo[poolId][userAddress];
 
         uint256 rewardPerTokenStored = pool.rewardPerTokenStored;
 
-        if (pool.totalStaked > 0){
+        if (pool.totalStaked > 0) {
             uint256 timeElapsed = block.timestamp - pool.lastUpdateTime;
             uint256 rewards = timeElapsed * pool.rewardRate;
             rewardPerTokenStored += rewards * 1e18 / pool.totalStaked;
@@ -93,7 +88,6 @@ contract YieldFarmingPool is ReentrancyGuard, Ownable, Pausable {
 
         return (user.amount * rewardPerTokenStored / 1e18) - user.rewardDebt;
     }
-
 
     function pause() external onlyOwner {
         _pause();
@@ -116,16 +110,11 @@ contract YieldFarmingPool is ReentrancyGuard, Ownable, Pausable {
         emit TreasuryUpdated(_treasury);
     }
 
-    function createPool(address token, uint256 rewardRate) external onlyOwner whenNotPaused returns(bytes32 poolId) {
+    function createPool(address token, uint256 rewardRate) external onlyOwner whenNotPaused returns (bytes32 poolId) {
         require(token != address(0), "Invalid token address");
         require(rewardRate > 0, "Reward must be possitive");
 
-        poolId = keccak256(abi.encodePacked(token,
-                                            rewardRate,
-                                            block.timestamp,
-                                            block.chainid
-                                            ));
-
+        poolId = keccak256(abi.encodePacked(token, rewardRate, block.timestamp, block.chainid));
 
         require(pools[poolId].token == address(0), "Pool already exists");
 
@@ -160,13 +149,12 @@ contract YieldFarmingPool is ReentrancyGuard, Ownable, Pausable {
             }
         }
 
-
         uint256 treasuryFeeAmount = (amount * treasuryFee) / 10000;
         uint256 burnFeeAmount = (amount * burnFee) / 10000;
         uint256 netAmount = amount - treasuryFeeAmount - burnFeeAmount;
 
         IERC20(pool.token).safeTransferFrom(msg.sender, address(this), amount);
-        
+
         if (treasuryFeeAmount > 0) {
             IERC20(pool.token).safeTransfer(treasury, treasuryFeeAmount);
         }
@@ -180,7 +168,6 @@ contract YieldFarmingPool is ReentrancyGuard, Ownable, Pausable {
 
         pool.totalStaked += netAmount;
         emit Staked(poolId, msg.sender, netAmount);
-
     }
 
     function withdraw(bytes32 poolId, uint256 amount) external nonReentrant whenNotPaused {
@@ -204,11 +191,9 @@ contract YieldFarmingPool is ReentrancyGuard, Ownable, Pausable {
         user.rewardDebt = user.amount * pool.rewardPerTokenStored / 1e18;
         pool.totalStaked -= amount;
 
-
         IERC20(pool.token).safeTransfer(msg.sender, amount);
 
         emit Withdrawn(poolId, msg.sender, amount);
-
     }
 
     function claimRewards(bytes32 poolId) external nonReentrant whenNotPaused {
@@ -253,30 +238,23 @@ contract YieldFarmingPool is ReentrancyGuard, Ownable, Pausable {
         emit EmergencyWithdrawn(poolId, msg.sender, amount);
     }
 
-    function getPoolEncodedData(bytes32 poolId) external view returns(bytes memory encodedData) {
+    function getPoolEncodedData(bytes32 poolId) external view returns (bytes memory encodedData) {
         Pool storage pool = pools[poolId];
 
-        encodedData = abi.encodePacked(pool.token,
-                                       pool.totalStaked,
-                                       pool.rewardRate,
-                                       pool.lastUpdateTime,
-                                       pool.rewardPerTokenStored,
-                                       pool.isActive);
+        encodedData = abi.encodePacked(
+            pool.token, pool.totalStaked, pool.rewardRate, pool.lastUpdateTime, pool.rewardPerTokenStored, pool.isActive
+        );
     }
 
-    function getUserHash(bytes32 poolId, address user) external pure returns(bytes32 userHash) {
+    function getUserHash(bytes32 poolId, address user) external pure returns (bytes32 userHash) {
         userHash = keccak256(abi.encodePacked(poolId, user, "YIELD_FARMING_USER"));
     }
 
-    function getActivePoolsCount() external view returns(uint256) {
+    function getActivePoolsCount() external view returns (uint256) {
         return activePools.length;
     }
 
-    function getActiveTools() external view returns(bytes32[] memory) {
+    function getActiveTools() external view returns (bytes32[] memory) {
         return activePools;
     }
-
-
-
-
 }
